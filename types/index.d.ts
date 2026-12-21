@@ -22,6 +22,8 @@ export interface BoundingBox {
 export interface Transform {
     scale: number;
     removeAudio: boolean;
+    reverse: boolean;
+    speed: number;
 }
 
 export interface TimeRange {
@@ -47,6 +49,5 @@ export type BuildFFmpegCommandParams = {
     transform: Transform;
     time: TimeRange;
 };
-
 
 export { FFmpeg };

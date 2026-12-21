@@ -1,30 +1,42 @@
-async function registerSW() {
-    return await new Promise((res, rej) => {
-        if ("serviceWorker" in navigator) {
-            if (navigator.serviceWorker.controller) {
-                console.log("Service worker already found, skipping register");
-                res();
-            } else {
-                window.addEventListener("load", () =>
-                    navigator.serviceWorker
-                        .register("/sw.js")
-                        .then(res())
-                        .catch((error) =>
-                            console.error("Error during service worker registration:", error),
-                        ),
-                );
-            }
-        } else {
-            rej("Service Workers are not available at the moment.");
-        }
-    });
-}
+const status = document.getElementById("offline-status");
 
-async function unregisterSW() {
-    if ("serviceWorker" in navigator) {
-        const registration = await navigator.serviceWorker.ready;
-        await registration.unregister();
+async function registerSW() {
+    if (!("serviceWorker" in navigator)) {
+        status.textContent = "Offline storage unavailable";
+        return;
+    }
+    try {
+        const registration = await navigator.serviceWorker.register("/sw.js", {
+            updateViaCache: "none",
+        });
+        function check() {
+            const active = navigator.serviceWorker.controller;
+            if (!active) return;
+            const channel = new MessageChannel();
+            channel.port1.onmessage = ({ data }) => {
+                status.textContent = data ? "Ready offline" : "Offline setup incomplete";
+                channel.port1.close();
+            };
+            active.postMessage("check-offline", [channel.port2]);
+        }
+        navigator.serviceWorker.addEventListener("controllerchange", check);
+        const installing = registration.installing;
+        function checkInstall() {
+            if (installing.state === "redundant" && !registration.active) {
+                status.textContent = "Offline setup failed. Reconnect and reload to retry.";
+            }
+        }
+        if (installing) {
+            installing.addEventListener("statechange", checkInstall);
+            checkInstall();
+        } else if (!registration.active && !registration.waiting) {
+            status.textContent = "Offline setup failed. Reconnect and reload to retry.";
+        }
+        check();
+    } catch (error) {
+        status.textContent = "Offline setup unavailable";
+        console.warn(error);
     }
 }
 
-registerSW();
+window.addEventListener("load", registerSW, { once: true });

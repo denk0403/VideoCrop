@@ -6,8 +6,6 @@
         "target": "ESNext",
         "module": "CommonJS"
     },
-    "include": [
-        "**/*.js",
-        "**/*.d.ts"
-    ],
+    "include": ["public/*.js", "public/*.mjs", "types/*.d.ts"],
+    "exclude": ["public/ffmpeg.min.js", "public/sw-manifest.js"]
 }

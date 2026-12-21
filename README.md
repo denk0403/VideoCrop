@@ -6,6 +6,37 @@
     <img center width="600" src="demo.jpg"/>
 </p>
 
+## Running locally
+
+Use Node.js 20 or later and run `npm ci`, then `npm start`. This builds the local assets and starts Vercel's development server with the cross-origin isolation headers in `vercel.json`.
+
+For static hosting, run `npm run build` after changes and serve `public/` at the site root over HTTPS or localhost. The build copies the pinned FFmpeg core and generates the offline cache manifest. Serve JavaScript modules and WebAssembly with the correct MIME types and keep both isolation headers on the page and worker scripts.
+
+The app cache tracks the contents of the app assets and service worker. The encoder cache tracks the locked `@ffmpeg/core` version, package integrity and deployed filenames. Use `npm ci` to install the locked package. Manual edits inside `node_modules` won’t change the encoder cache name.
+
+## Offline editing
+
+Open VideoCrop online once and wait for **Ready offline** before disconnecting. The browser stores the app and encoder in Cache Storage. Clearing site data removes offline support until the next online setup. A new installation takes over after tabs using the previous version close.
+
+Select or drop a playable video. Crop coordinates use original video pixels in both preview sizes. Use **Playback mode** to reach controls covered by the crop. With the selection focused, use arrow keys to move and Ctrl + Alt + arrows to resize. The numeric inputs offer the same precision without dragging.
+
+Cropping starts unlocked. **Custom** starts with the original video's aspect ratio. Check **Lock ratio** to use it, or select a preset or edit either ratio value to lock automatically. The lock applies to dragging, keyboard resizing, numeric dimensions, **Shrink** and **Maximize**. Dimensions round to whole pixels.
+
+**Speed** accepts presets and custom multipliers from 0.1× to 10×. **Reverse** plays the selected trim backwards. Both apply to the exported video and its audio unless you choose **Remove audio**. The source preview keeps its original timing. Reversing buffers decoded frames in memory, so use shorter trims or smaller crops on memory-constrained devices.
+
+Exports are MP4 files. Output dimensions round down to even numbers and must be at least 50 × 50. Upscaling is limited to 8,192 pixels per side and 33,554,432 pixels total to guard against excessive memory use. Available device memory can impose lower limits.
+
+The encoder stays ready for 60 seconds after preparation or a completed export. Hiding the tab releases the idle encoder immediately. An active export continues and releases the encoder on completion if the tab is still hidden. The next export automatically restarts the encoder using the selected video and cached assets. Changing videos or canceling an export also releases the encoder.
+
+Completed exports stay in the current tab, newest first, even when you select another input. Expand a row to preview it, or download, share or delete it directly. Collapsing a row releases the video decoder. Delete unwanted exports to release the files as well.
+
+Download or share the exports you want to keep before closing or reloading the tab. The app clears the warning for each export when you click **Download** or the browser reports a successful **Share**. Canceled or failed shares leave the warning in place. The browser cannot confirm the final disk write or delivery. Some mobile browsers skip the close warning when the app is terminated.
+
+## Tests
+
+- `npm test` checks crop geometry, validation, FFmpeg arguments and cache upgrades.
+- `npm run test:browser` builds the app, starts a temporary loopback server and exercises local exports with installed Chrome, FFmpeg (with libx264) and ffprobe. It uses generated videos, mocks clipboard and sharing, runs axe accessibility checks and verifies offline export after a failed update. Set `CHROME_CHANNEL` to select another installed Chrome channel.
+
 # Support me
 
 If you like this project and want to support more projects like it, consider buying me a coffee!

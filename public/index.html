@@ -1,216 +1,362 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-
-<head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="keywords" content="video, crop, ffmpeg, offline, scale, trim, editor, video editor" />
-    <meta name="author" content="Dennis Kats" />
-    <meta name="description" content="A browser-based video cropping tool." />
-    <title>VideoCrop</title>
-
-    <link rel="icon" href="./icon.png" />
-
-    <meta name="google-site-verification" content="4SPNAeJtR9gtR-1_euFZEA7IzHo6_KBoQXAvSpcgYgE" />
-
-    <!-- Open Graph protocol support-->
-    <meta property="og:title" content="VideoCrop" />
-    <meta property="og:type" content="website" />
-    <meta property="og:description" content="A browser-based video cropping tool." />
-
-    <!-- Twitter Card support-->
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:site" content="@denk0403" />
-    <meta name="twitter:creator" content="@denk0403" />
-
-    <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js" />
-    <link rel="preload" as="script"
-        href="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.worker.js" />
-    <link rel="preload" as="fetch" href="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.11.0/dist/ffmpeg-core.wasm" />
-
-    <!-- Preload FontAwesome fonts -->
-    <link as="font" rel="preload" referrerpolicy="no-referrer" type="font/woff2" crossorigin
-        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/webfonts/fa-solid-900.woff2" />
-
-    <!-- FontAwesome Stylesheets -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/fontawesome.min.css"
-        crossorigin="anonymous" referrerpolicy="no-referrer" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/solid.min.css"
-        crossorigin="anonymous" referrerpolicy="no-referrer" media="print" onload="this.media='all'" />
-
-    <link rel="stylesheet" href="styles.css">
-
-    <script async src="./sw-registrar.js"></script>
-    <!-- https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js -->
-    <script defer src="./ffmpeg.min.js"></script>
-    <script type="module" src="area-selector.mjs"></script>
-    <script defer src="./index.js"></script>
-</head>
-
-<body>
-    <header>
-        <h1 id="title">VideoCrop</h1>
-        <img id="logo" src="icon.png" width="256" height="256">
-    </header>
-
-    <main>
-        <div class="getting-started container">
-            <div style="padding: 10px;">
-                <p id="description">
-                    <span style="font-weight: bold">VideoCrop</span> is an offline-compatible, browser-based video
-                    cropping tool built on top of
-                    <span style="font-family: 'Courier New'; font-weight: bold">ffmpeg.wasm</span>.
-                    In fact,
-                    VideoCrop will <span style="text-decoration: underline;">never upload or send anything to a
-                        server</span>,
-                    and works even if you disable
-                    your Wi-Fi.
-                    Start by clicking on the file input button below or by dragging and dropping a
-                    video file onto the page.
-                </p>
-                <p>
-                    <span>Made by <a href="https://denniskats.dev/">Dennis Kats.</a></span>
-                    <a href="https://github.com/denk0403/VideoCrop">View on GitHub</a>
-                </p>
-            </div>
-            <div id="file-wrapper">
-                <input type="file" id="input" accept="video/*" />
-                <div id="error-msg"></div>
-            </div>
-        </div>
-
-        <!-- Editor; initially hidden -->
-        <div id="editor" class="container" style="display: none;">
-
-            <!-- Toolbar -->
-            <div id="toolbar">
-                <button id="minimize-btn" title="Minimize area">Shrink <i class="fa-solid fa-minimize"></i></button>
-                <button id="maximize-btn" title="Maximize area">Maximize <i class="fa-solid fa-maximize"></i></button>
-            </div>
-
-            <!-- Keyboard Shortcuts -->
-            <details id="kbd-shortcuts">
-                <summary>Keyboard Shortcuts (<em>while the "area selector" is focused...</em>)</summary>
-                <ul>
-                    <li>Use <kbd>↑</kbd>,<kbd>→</kbd>,<kbd>↓</kbd>,<kbd>←</kbd> (the arrow keys) to move the "area
-                        selector" by 1 pixel.</li>
-                    <li>Hold <kbd>⌘/⊞</kbd> (the meta key) to change the modifier value to 10 pixels.</li>
-                    <li>Hold <kbd>⇧</kbd> (the shift key) and <kbd>⌘/⊞</kbd> (the meta key) together to change the
-                        modifier
-                        value to 25 pixels.</li>
-                    <li>Hold <kbd>⌥/Alt</kbd> (the alt key) and <kbd>Ctrl</kbd> (the control key) with any of the above
-                        combinations to adjust the size of the
-                        "area selector".</li>
-                </ul>
-            </details>
-
-            <!-- Bounds Container -->
-            <div class="bounds-container">
-                <div id="bounds">
-                    <area-selector id="area" tabindex="0">
-                        <div id="area-txt">
-                            <div>x: <span id="area-txt-x"></span></div>
-                            <div>y: <span id="area-txt-y"></span></div>
-                            <div>w: <span id="area-txt-w"></span></div>
-                            <div>h: <span id="area-txt-h"></span></div>
-                        </div>
-                    </area-selector>
-                    <video id="video-input" controls preload="auto"></video>
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            name="keywords"
+            content="video, crop, ffmpeg, offline, scale, trim, editor, video editor"
+        />
+        <meta name="author" content="Dennis Kats" />
+        <meta
+            name="description"
+            content="Crop, trim, scale, reverse and change video speed in your browser. Works offline without uploading your video."
+        />
+        <title>VideoCrop</title>
+        <link rel="icon" href="/icon.png" />
+        <meta
+            name="google-site-verification"
+            content="4SPNAeJtR9gtR-1_euFZEA7IzHo6_KBoQXAvSpcgYgE"
+        />
+        <meta property="og:title" content="VideoCrop" />
+        <meta property="og:type" content="website" />
+        <meta
+            property="og:description"
+            content="An offline-compatible browser-based video cropping tool."
+        />
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:site" content="@denk0403" />
+        <meta name="twitter:creator" content="@denk0403" />
+        <link rel="stylesheet" href="/styles.css" />
+        <link rel="modulepreload" href="/area-selector.mjs" />
+        <link rel="modulepreload" href="/editor-state.mjs" />
+        <link rel="modulepreload" href="/video-utils.mjs" />
+        <link rel="modulepreload" href="/ffmpeg-service.mjs" />
+        <link rel="modulepreload" href="/export-history.mjs" />
+        <script defer src="/sw-registrar.js"></script>
+        <script type="module" src="/index.js"></script>
+    </head>
+    <body>
+        <header>
+            <h1><img src="/icon.png" width="40" height="40" alt="" />VideoCrop</h1>
+            <span id="offline-status" role="status">Preparing offline access…</span>
+        </header>
+        <main>
+            <section id="picker" aria-label="Video file">
+                <div>
+                    <h2 id="file-title">Crop a video on your device</h2>
+                    <p id="description">
+                        Drop a video here or choose a file. Your video stays in this browser.
+                    </p>
                 </div>
-            </div>
-            <div id="params">
-
-                <!-- Trim Param -->
-                <div class="param">
-                    <div class="param-title">Trim</div>
-                    <div class="param-input">
-                        <span style="display: inline-block;">
-                            <label>
-                                <span>Start:</span>
-                                <input id="start-time" type="number" min="0" step="0.01" pattern="^\d*(\.\d{0,2})?$"
-                                    inputmode="decimal" />
+                <div class="file-control">
+                    <input
+                        id="input"
+                        type="file"
+                        accept="video/*"
+                        aria-describedby="file-title description"
+                    />
+                    <label for="input" class="button primary">
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M12 4v16M4 12h16" />
+                        </svg>
+                        Choose video
+                    </label>
+                </div>
+            </section>
+            <p id="error-msg" role="alert"></p>
+            <noscript>Enable JavaScript to process videos locally.</noscript>
+            <section id="editor" aria-label="Video editor" hidden>
+                <div id="toolbar">
+                    <div class="row">
+                        <button id="minimize-btn">
+                            <svg aria-hidden="true" viewBox="0 0 24 24">
+                                <path d="M3 9h6V3m12 12h-6v6M3 3l6 6m12 12-6-6" />
+                            </svg>
+                            Shrink
+                        </button>
+                        <button id="maximize-btn">
+                            <svg aria-hidden="true" viewBox="0 0 24 24">
+                                <path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6" />
+                            </svg>
+                            Maximize
+                        </button>
+                    </div>
+                    <div class="row">
+                        <button id="zoom" aria-pressed="false">Actual size</button>
+                        <button id="preview" aria-pressed="false" aria-describedby="playback-help">
+                            Playback mode
+                        </button>
+                    </div>
+                </div>
+                <div class="viewport" id="viewport">
+                    <div id="bounds">
+                        <video
+                            id="video-input"
+                            preload="auto"
+                            aria-label="Original video"
+                            controls
+                            playsinline
+                        ></video>
+                        <area-selector
+                            id="area"
+                            tabindex="0"
+                            role="group"
+                            aria-label="Crop area"
+                            aria-describedby="keyboard-help area-summary"
+                        ></area-selector>
+                    </div>
+                </div>
+                <div class="help">
+                    <span id="playback-help"
+                        >Use Playback mode to hide the crop and access all video controls.</span
+                    >
+                    <details id="kbd-shortcuts">
+                        <summary>Keyboard shortcuts</summary>
+                        <p id="keyboard-help">
+                            Focus the crop area. Use arrow keys to move by 1 pixel or Ctrl + Alt +
+                            arrows to resize. Hold ⌘ or the Windows key for 10 pixels, or add Shift
+                            for 25. You can also enter exact values below.
+                        </p>
+                    </details>
+                </div>
+                <span class="sr" id="area-summary" role="status"></span>
+                <form id="settings" novalidate>
+                    <div id="params">
+                        <fieldset id="coordinates">
+                            <legend>Crop area <small>pixels</small></legend>
+                            <label for="x"
+                                >X<input
+                                    type="number"
+                                    id="x"
+                                    min="0"
+                                    step="1"
+                                    inputmode="numeric"
+                                    required
+                            /></label>
+                            <label for="y"
+                                >Y<input
+                                    type="number"
+                                    id="y"
+                                    min="0"
+                                    step="1"
+                                    inputmode="numeric"
+                                    required
+                            /></label>
+                            <label for="width"
+                                >Width<input
+                                    type="number"
+                                    id="width"
+                                    step="1"
+                                    inputmode="numeric"
+                                    required
+                            /></label>
+                            <label for="height"
+                                >Height<input
+                                    type="number"
+                                    id="height"
+                                    step="1"
+                                    inputmode="numeric"
+                                    required
+                            /></label>
+                            <div class="ratio-controls">
+                                <label class="checkbox" for="lock-ratio">
+                                    <input type="checkbox" id="lock-ratio" />Lock ratio
+                                </label>
+                                <label for="aspect-ratio" class="sr">Aspect ratio</label>
+                                <select id="aspect-ratio">
+                                    <option value="custom">Custom</option>
+                                    <option>16:9</option>
+                                    <option>9:16</option>
+                                    <option>4:3</option>
+                                    <option>3:4</option>
+                                    <option>1:1</option>
+                                </select>
+                                <div id="custom-ratio">
+                                    <label for="ratio-width" class="sr">Ratio width</label>
+                                    <input
+                                        id="ratio-width"
+                                        type="number"
+                                        min="0"
+                                        step="any"
+                                        inputmode="decimal"
+                                        required
+                                    />
+                                    <span aria-hidden="true">:</span>
+                                    <label for="ratio-height" class="sr">Ratio height</label>
+                                    <input
+                                        id="ratio-height"
+                                        type="number"
+                                        min="0"
+                                        step="any"
+                                        inputmode="decimal"
+                                        required
+                                    />
+                                </div>
+                            </div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>Trim <small>seconds</small></legend>
+                            <div>
+                                <div class="trim-label">
+                                    <label for="start-time">Start</label>
+                                    <button
+                                        type="button"
+                                        id="reset-start"
+                                        title="Reset start to zero"
+                                        aria-label="Reset start to zero"
+                                    >
+                                        0 s
+                                    </button>
+                                </div>
+                                <input
+                                    id="start-time"
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    required
+                                />
+                                <small id="start-display"></small>
+                            </div>
+                            <div>
+                                <div class="trim-label">
+                                    <label for="end-time">End</label>
+                                    <button
+                                        type="button"
+                                        id="reset-end"
+                                        title="Reset end to full duration"
+                                        aria-label="Reset end to full duration"
+                                    >
+                                        Full
+                                    </button>
+                                </div>
+                                <input
+                                    id="end-time"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    required
+                                />
+                                <small id="end-display"></small>
+                            </div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>Output</legend>
+                            <label for="scale"
+                                >Scale<input
+                                    id="scale"
+                                    type="number"
+                                    min="0.1"
+                                    step="0.01"
+                                    inputmode="decimal"
+                                    required
+                            /></label>
+                            <label for="speed"
+                                >Speed
+                                <select id="speed">
+                                    <option value="0.25">0.25×</option>
+                                    <option value="0.5">0.5×</option>
+                                    <option value="0.75">0.75×</option>
+                                    <option value="1" selected>1×</option>
+                                    <option value="1.25">1.25×</option>
+                                    <option value="1.5">1.5×</option>
+                                    <option value="2">2×</option>
+                                    <option value="4">4×</option>
+                                    <option value="custom">Custom</option>
+                                </select>
                             </label>
-                            <span> — </span>
-                        </span>
-                        <label style="display: inline-block;">
-                            <span>End:</span>
-                            <input id="end-time" type="number" min="1" step="0.01" pattern="^\d*(\.\d{0,2})?$"
-                                inputmode="decimal" />
-                        </label>
+                            <label for="custom-speed" id="speed-field" hidden>
+                                Custom speed (0.1–10×)
+                                <input
+                                    id="custom-speed"
+                                    type="number"
+                                    min="0.1"
+                                    max="10"
+                                    step="any"
+                                    inputmode="decimal"
+                                    required
+                                />
+                            </label>
+                            <label for="remove-audio" class="checkbox"
+                                ><input id="remove-audio" type="checkbox" />Remove audio</label
+                            >
+                            <label for="reverse" class="checkbox">
+                                <input
+                                    id="reverse"
+                                    type="checkbox"
+                                    aria-describedby="reverse-hint"
+                                />Reverse
+                            </label>
+                            <small id="reverse-hint" hidden
+                                >Reversing stores frames in memory. Trim long clips first.</small
+                            >
+                            <span id="out-dim"></span>
+                        </fieldset>
                     </div>
-                </div>
-
-                <!-- Scale Param -->
-                <div class="param">
-                    <label class="param-title" for="scale">Scale</label>
-                    <div class="param-input">
-                        <input id="scale" type="number" min="0.1" step="0.01" pattern="^\d*(\.\d{0,2})?$"
-                            inputmode="decimal" />
+                    <p id="validation" role="alert"></p>
+                    <div id="cmd-preview">
+                        <code id="cmd"></code>
+                        <button type="button" id="copy">Copy command</button>
                     </div>
-                    <div id="out-dim" class="param-extra"></div>
+                    <p id="copy-status" role="status"></p>
+                </form>
+                <div class="actions">
+                    <span class="sr" id="status" role="status"></span>
+                    <span id="percent" aria-hidden="true"></span>
+                    <progress
+                        id="progress"
+                        hidden
+                        max="1"
+                        aria-label="Video export progress"
+                    ></progress>
+                    <button id="crop-btn" class="primary" form="settings" type="submit">
+                        Export video
+                    </button>
+                    <button id="cancel" hidden>Cancel</button>
                 </div>
-
-                <!-- Remove Audio Param -->
-                <div class="param inline">
-                    <span class="param-input">
-                        <label for="remove-audio">Remove Audio</label>
-                        <input id="remove-audio" type="checkbox" />
-                    </span>
+                <p id="export-error" role="alert"></p>
+            </section>
+            <section id="result" aria-labelledby="result-title" hidden>
+                <div class="row">
+                    <h2 id="result-title">Exports</h2>
+                    <a id="support" href="https://www.buymeacoffee.com/denniskats"
+                        ><img
+                            src="/default-yellow.png"
+                            width="145"
+                            height="40"
+                            alt="Buy Me A Coffee"
+                    /></a>
                 </div>
-
-            </div>
-
-            <!-- Preview FFmpeg Command -->
-            <div id="cmd-preview">
-                <span style="display: flex; align-items: center; font-family: monospace;">
-                    <span>
-                        <span style="user-select: none;">%</span>
-                        <span id="cmd" title="FFmpeg command preview" style="padding: 10px 0;"></span>
-                    </span>
-                </span>
-
-
-                <!-- Crop button and progress -->
-                <div id="go-btn">
-                    <button id="crop-btn">Go</button>
-                    <div id="progress-indicator">
-                        <div id="loader"></div>
-                        <span id="progress"></span>
+                <div id="exports"></div>
+            </section>
+            <template id="export-template">
+                <article class="export-row">
+                    <div class="row">
+                        <button class="toggle" type="button" aria-expanded="true">
+                            <svg aria-hidden="true" viewBox="0 0 24 24">
+                                <path d="m6 9 6 6 6-6" />
+                            </svg>
+                            <span>
+                                <span class="filename"></span>
+                                <small class="metadata"></small>
+                                <small class="unsaved">Not downloaded or shared</small>
+                            </span>
+                        </button>
+                        <div class="row">
+                            <a class="download button primary" download>Download</a>
+                            <button type="button" class="share" hidden>Share</button>
+                            <button type="button" class="delete">Delete</button>
+                        </div>
                     </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Transcode Result -->
-        <div id="result" class="container">
-            <div id="result-btn-group">
-                <button id="share-btn" class="btn" aria-label="Share Button">
-                    Share
-                    <svg xmlns="http://www.w3.org/2000/svg" x="0px" y="0px" width="18" height="18" viewBox="2 2 20 20">
-                        <path
-                            d="M 16.707031 2.2929688 L 15.292969 3.7070312 L 17.585938 6 L 17 6 C 10.936593 6 6 10.936593 6 17 L 6 18 L 8 18 L 8 17 C 8 12.017407 12.017407 8 17 8 L 17.585938 8 L 15.292969 10.292969 L 16.707031 11.707031 L 21.414062 7 L 16.707031 2.2929688 z M 2 8 L 2 9 L 2 19 C 2 20.64497 3.3550302 22 5 22 L 19 22 C 20.64497 22 22 20.64497 22 19 L 22 18 L 22 17 L 20 17 L 20 18 L 20 19 C 20 19.56503 19.56503 20 19 20 L 5 20 C 4.4349698 20 4 19.56503 4 19 L 4 9 L 4 8 L 2 8 z">
-                        </path>
-                    </svg>
-                </button>
-                <a id="download-btn" class="btn" aria-label="Download Button">
-                    Download
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="18" height="18">
-                        <path
-                            d="M288 32c0-17.7-14.3-32-32-32s-32 14.3-32 32V274.7l-73.4-73.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3l128 128c12.5 12.5 32.8 12.5 45.3 0l128-128c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L288 274.7V32zM64 352c-35.3 0-64 28.7-64 64v32c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V416c0-35.3-28.7-64-64-64H346.5l-45.3 45.3c-25 25-65.5 25-90.5 0L165.5 352H64zm368 56a24 24 0 1 1 0 48 24 24 0 1 1 0-48z" />
-                    </svg>
-                </a>
-                <a id="support" href="https://www.buymeacoffee.com/denniskats" title="Support me"
-                    style="line-height: 0;"><img src="/default-yellow.png" alt="Buy Me A Coffee"
-                        style="height: 40px !important;" /></a>
-            </div>
-            <div style="padding: 20px;">
-                <div class="bounds-container" style="padding: 0;">
-                    <video id="video-output" controls preload="auto"></video>
-                </div>
-            </div>
-        </div>
-    </main>
-</body>
-
+                    <p role="alert"></p>
+                </article>
+            </template>
+        </main>
+        <footer>
+            <span>Made by <a href="https://denniskats.dev/">Dennis Kats</a> with ffmpeg.wasm</span>
+            <a href="https://github.com/denk0403/VideoCrop">View on GitHub</a>
+        </footer>
+    </body>
 </html>
