@@ -8,11 +8,15 @@
 
 ## Running locally
 
-Use Node.js 20 or later and run `npm ci`, then `npm start`. This builds the local assets and starts Vercel's development server with the cross-origin isolation headers in `vercel.json`.
+Use Node.js 22 or later and run `npm ci`, then `npm start`. This builds the local assets and starts Vercel's development server with the cross-origin isolation headers in `vercel.json`.
 
 For static hosting, run `npm run build` after changes and serve `public/` at the site root over HTTPS or localhost. The build copies the pinned FFmpeg core and generates the offline cache manifest. Serve JavaScript modules and WebAssembly with the correct MIME types and keep both isolation headers on the page and worker scripts.
 
-The app cache tracks the contents of the app assets and service worker. The encoder cache tracks the locked `@ffmpeg/core` version, package integrity and deployed filenames. Use `npm ci` to install the locked package. Manual edits inside `node_modules` won’t change the encoder cache name.
+The app cache tracks the contents of the app assets and service worker. The encoder cache tracks the locked `@ffmpeg/core-mt` version, package integrity and deployed filenames. Use `npm ci` to install the [pinned v0.13.0 build](vendor/README.md). Manual edits inside `node_modules` won’t change the encoder cache name.
+
+VideoCrop loads the multithreaded ES module directly in its dedicated worker. It uses shared memory and module workers without requiring WebAssembly JSPI. On devices reporting at least 10 logical cores, the worker raises the per-codec and filter thread limit to 8. Other devices keep the upstream limit of 4 or the reported core count, whichever is lower. These limits are separate from the core's internal worker pool.
+
+The encoder reads the selected file in slices with WORKERFS where available. Browsers without synchronous worker file reads use a full input copy. Output assembly uses a reusable buffer of at most 4 MiB. The encoded file and FFmpeg's own working memory still count toward device memory limits.
 
 ## Offline editing
 

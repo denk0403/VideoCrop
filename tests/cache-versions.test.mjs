@@ -9,8 +9,8 @@ const core = { version: "1.0.0", integrity: "sha512-example" };
 
 function fixture(pkg = core) {
     return {
-        "package-lock.json": JSON.stringify({ packages: { "node_modules/@ffmpeg/core": pkg } }),
-        "node_modules/@ffmpeg/core/package.json": JSON.stringify({ version: pkg.version }),
+        "package-lock.json": JSON.stringify({ packages: { "node_modules/@ffmpeg/core-mt": pkg } }),
+        "node_modules/@ffmpeg/core-mt/package.json": JSON.stringify({ version: pkg.version }),
         "public/index.html": "html",
         "public/app.js": "app",
         "public/sw.js": "worker",
@@ -64,7 +64,7 @@ test("rejects incomplete lock data or a stale installed encoder", async () => {
         );
     }
     const files = fixture();
-    files["node_modules/@ffmpeg/core/package.json"] = '{"version":"0.9.0"}';
+    files["node_modules/@ffmpeg/core-mt/package.json"] = '{"version":"0.9.0"}';
     await assert.rejects(
         cacheVersions(urls, coreUrls, (path) => files[path]),
         /npm ci/,

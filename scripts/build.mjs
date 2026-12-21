@@ -13,16 +13,15 @@ const assets = [
     "/ffmpeg-service.mjs",
     "/export-history.mjs",
     "/ffmpeg-worker.js",
-    "/ffmpeg.min.js",
     "/sw-registrar.js",
 ];
-const core = ["ffmpeg-core.js", "ffmpeg-core.wasm", "ffmpeg-core.worker.js"];
+const core = ["ffmpeg-core.js", "ffmpeg-core.wasm"];
 const coreUrls = core.map((name) => "/ffmpeg-core/" + name);
 const { version, coreVersion } = await cacheVersions(assets, coreUrls);
 
 await mkdir("public/ffmpeg-core", { recursive: true });
 for (const name of core) {
-    await copyFile("node_modules/@ffmpeg/core/dist/" + name, "public/ffmpeg-core/" + name);
+    await copyFile("node_modules/@ffmpeg/core-mt/dist/esm/" + name, "public/ffmpeg-core/" + name);
 }
 
 const manifest = { version, urls: assets, coreVersion, coreUrls };

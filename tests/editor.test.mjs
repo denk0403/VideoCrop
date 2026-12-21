@@ -117,6 +117,8 @@ test("reverse and speed trim the input first and keep audio tempo stages in rang
         const args = command({ speed, reverse: true });
         assert.deepEqual(args.slice(0, 6), ["-ss", "55.37", "-t", "1.00", "-i", "in"]);
         assert.ok(args[args.indexOf("-vf") + 1].endsWith("reverse,setpts=PTS/" + speed));
+        assert.equal(args.includes("-fps_mode"), speed < 1);
+        if (speed < 1) assert.equal(args[args.indexOf("-fps_mode") + 1], "cfr");
         const [first, ...stages] = args[args.indexOf("-af") + 1].split(",");
         assert.equal(first, "areverse");
         const factors = stages.map((s) => Number(s.split("=")[1]));

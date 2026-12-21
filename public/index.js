@@ -445,12 +445,12 @@ settings.onsubmit = async (event) => {
     output.preload = "auto";
     let published = false;
     try {
-        const bytes = await processor.run(file, params, (data) => {
+        const blob = await processor.run(file, params, (data) => {
             phase = data.type;
             showProgress(data);
         });
         if (signal.aborted) return;
-        const result = new File([bytes], outputName(file.name), { type: "video/mp4" });
+        const result = new File([blob], outputName(file.name), { type: "video/mp4" });
         await loadMedia(output, result, signal);
         if (signal.aborted) return;
         const size = outputSize(params.box, params.transform.scale);

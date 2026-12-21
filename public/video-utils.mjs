@@ -65,6 +65,9 @@ export function buildFFmpegCommand({ io, box, time, transform }) {
         ...(retime ? [] : trim),
         "-vf",
         video.join(","),
+        // FFmpeg 9 defaults to variable frame rate for MP4. Preserve the
+        // original slow-motion behavior through the final frame.
+        ...(speed < 1 ? ["-fps_mode", "cfr"] : []),
         ...(removeAudio ? ["-an"] : audio.length ? ["-af", audio.join(",")] : []),
         io.output,
     ];

@@ -5,7 +5,7 @@ export async function cacheVersions(assets, coreUrls, read = readFile) {
     const urls = [...assets, "/sw.js"];
     const [lockfile, installed, ...files] = await Promise.all([
         read("package-lock.json", "utf8"),
-        read("node_modules/@ffmpeg/core/package.json", "utf8"),
+        read("node_modules/@ffmpeg/core-mt/package.json", "utf8"),
         ...urls.map((url) => read("public" + (url === "/" ? "/index.html" : url))),
     ]);
 
@@ -14,12 +14,12 @@ export async function cacheVersions(assets, coreUrls, read = readFile) {
     urls.forEach((url, i) => shell.update(url).update(files[i]));
 
     // npm ci verifies the package integrity. Avoid reading the WASM binary again.
-    const core = JSON.parse(lockfile).packages?.["node_modules/@ffmpeg/core"];
+    const core = JSON.parse(lockfile).packages?.["node_modules/@ffmpeg/core-mt"];
     if (!core?.version || !core.integrity) {
-        throw new Error("Missing @ffmpeg/core version or integrity in package-lock.json.");
+        throw new Error("Missing @ffmpeg/core-mt version or integrity in package-lock.json.");
     }
     if (JSON.parse(installed).version !== core.version) {
-        throw new Error("Installed @ffmpeg/core differs from package-lock.json. Run npm ci.");
+        throw new Error("Installed @ffmpeg/core-mt differs from package-lock.json. Run npm ci.");
     }
     const engine = createHash("sha256").update(
         JSON.stringify([core.version, core.integrity, coreUrls]),

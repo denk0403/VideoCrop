@@ -10,7 +10,7 @@ export class VideoProcessor {
 
     prepare() {
         if (this.#worker) return;
-        const worker = new Worker("/ffmpeg-worker.js");
+        const worker = new Worker("/ffmpeg-worker.js", { type: "module" });
         this.#worker = worker;
         worker.onmessage = ({ data }) => {
             if (worker !== this.#worker) return;
@@ -24,7 +24,7 @@ export class VideoProcessor {
             if (data.type === "result") {
                 this.#pending = undefined;
                 this.#input = job.file;
-                job.resolve(data.bytes);
+                job.resolve(data.blob);
             } else if (data.type !== "ready") {
                 job.progress(data);
             }
@@ -40,7 +40,7 @@ export class VideoProcessor {
         if (this.#input && this.#input !== file) this.dispose();
         this.prepare();
         if (!this.#loaded) progress({ type: "preparing" });
-        const io = { input: "input", output: "result.mp4" };
+        const io = { input: "/input/source", output: "result.mp4" };
         const args = buildFFmpegCommand({ ...params, io });
         return new Promise((resolve, reject) => {
             this.#pending = { resolve, reject, progress, file };

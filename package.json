@@ -4,6 +4,9 @@
     "description": "An offline, browser-based video cropping tool built on top of ffmpeg.wasm",
     "authors": "Dennis Kats",
     "version": "1.0.0",
+    "engines": {
+        "node": ">=22"
+    },
     "scripts": {
         "prestart": "npm run build",
         "start": "vercel dev",
@@ -12,8 +15,7 @@
         "test:browser": "npm run build && node --test tests/browser.mjs"
     },
     "devDependencies": {
-        "@ffmpeg/core": "0.11.0",
-        "@ffmpeg/ffmpeg": "0.11.6",
+        "@ffmpeg/core-mt": "file:vendor/ffmpeg-core-mt-0.13.0.tgz",
         "axe-core": "4.11.0",
         "playwright-core": "1.60.0",
         "vercel": "^32.7.2"

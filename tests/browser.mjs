@@ -238,9 +238,34 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     await checkAccessibility(page);
     // The same worker should retain exactly one source and no stale result.
     const active = page.workers().find((worker) => worker.url().endsWith("/ffmpeg-worker.js"));
-    const files = () => active.evaluate(() => engine.FS("readdir", "/"));
-    assert.ok((await files()).includes("input"));
-    assert.ok(!(await files()).includes("result.mp4"));
+    const checkFiles = async () => {
+        const snapshot = await active.evaluate(async () => {
+            const { ready } = await import("/ffmpeg-worker.js");
+            const { FS } = await ready;
+            return {
+                inputs: FS.readdir("/input").filter((name) => !name.startsWith(".")),
+                mounted: FS.lookupPath("/input/source").node.contents instanceof Blob,
+                output: FS.readdir("/").includes("result.mp4"),
+            };
+        });
+        assert.deepEqual(snapshot, { inputs: ["source"], mounted: true, output: false });
+    };
+    await checkFiles();
+    // Exercise a partial last chunk and reuse of the scratch buffer without
+    // making the browser test encode a multi-megabyte movie.
+    const chunked = await active.evaluate(async () => {
+        const { ready, readOutput } = await import("/ffmpeg-worker.js");
+        const { FS } = await ready;
+        const bytes = new Uint8Array(4 * 1024 * 1024 + 3);
+        bytes[0] = 23;
+        bytes.set([51, 52, 53], bytes.length - 3);
+        FS.writeFile("result.mp4", bytes);
+        const blob = readOutput(FS, "result.mp4");
+        const output = new Uint8Array(await blob.arrayBuffer());
+        return output.length === bytes.length && bytes.every((v, i) => output[i] === v);
+    });
+    assert.ok(chunked);
+    await checkFiles();
     // Check actual decoded pixels, since a valid command can still be rounded
     // to the previous even offset by FFmpeg's default chroma subsampling.
     const firstFrame = (probe) =>
@@ -266,8 +291,7 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     const muted = await encode();
     assert.equal(muted.streams[0].width, 160);
     assert.equal(muted.streams.length, 1);
-    assert.ok((await files()).includes("input"));
-    assert.ok(!(await files()).includes("result.mp4"));
+    await checkFiles();
     assert.match(await newest.locator(".filename").textContent(), /^Export 3/);
     assert.match(await rows.last().locator(".filename").textContent(), /^Export 1/);
     assert.ok(await rows.last().locator("video").isHidden());
@@ -574,10 +598,16 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     const fast = await encode();
     assert.equal(fast.streams.length, 1);
     checkDuration(fast, 0.5);
+    const fallback = page.waitForEvent("worker", (w) => w.url().endsWith("/ffmpeg-worker.js"));
     await pick({
         name: "silent.mp4",
         mimeType: "video/mp4",
         buffer: await readFile(fast.format.filename),
+    });
+    // Exercise the full-file fallback in a worker without synchronous Blob reads.
+    const fallbackWorker = await fallback;
+    await fallbackWorker.evaluate(() => {
+        Object.defineProperty(self, "FileReaderSync", { value: undefined });
     });
     assert.equal(await el("speed").inputValue(), "1");
     assert.ok(!(await el("reverse").isChecked()));
@@ -590,6 +620,34 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     checkDuration(silent, Number(fast.streams[0].duration) * 2);
     while (await rows.count()) await newest.locator(".delete").click();
     assert.ok(await el("result").isHidden());
+    await setHidden(true);
+    await setHidden(false);
+    // A failed command must reject and discard the engine. Retry offline
+    // with the same processor to verify a fresh mount and valid result.
+    const recovered = await page.evaluate(async () => {
+        const { VideoProcessor } = await import("/ffmpeg-service.mjs");
+        const processor = new VideoProcessor();
+        const file = await fetch(document.querySelector("#video-input").src).then((r) => r.blob());
+        const params = {
+            box: { x: 0, y: 0, width: 80, height: 80 },
+            time: { start: 0, end: 0.4 },
+            transform: { scale: 1, removeAudio: true },
+        };
+        try {
+            const error = await processor
+                .run(new Blob(["invalid"]), params, () => {})
+                .then(
+                    () => "",
+                    (reason) => reason.message,
+                );
+            const output = await processor.run(file, params, () => {});
+            return { error, size: output.size };
+        } finally {
+            processor.dispose();
+        }
+    });
+    assert.match(recovered.error, /FFmpeg exited with code/);
+    assert.ok(recovered.size > 0);
     assert.deepEqual(errors, []);
     assert.deepEqual(remote, []);
 });

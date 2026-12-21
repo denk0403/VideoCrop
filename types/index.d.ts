@@ -1,17 +1,3 @@
-import type { createFFmpeg, fetchFile, FFmpeg } from "@ffmpeg/ffmpeg";
-
-export interface FFmpegModule {
-    createFFmpeg: typeof createFFmpeg;
-    fetchFile: typeof fetchFile;
-}
-
-export declare global {
-    export const FFmpeg: FFmpegModule;
-    export interface Window {
-        FFmpeg: FFmpegModule;
-    }
-}
-
 export interface BoundingBox {
     x: number;
     y: number;
@@ -49,5 +35,3 @@ export type BuildFFmpegCommandParams = {
     transform: Transform;
     time: TimeRange;
 };
-
-export { FFmpeg };
