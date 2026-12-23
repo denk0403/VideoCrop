@@ -15,7 +15,7 @@
         "test:browser": "npm run build && node --test tests/browser.mjs"
     },
     "devDependencies": {
-        "@ffmpeg/core-mt": "file:vendor/ffmpeg-core-mt-0.13.0.tgz",
+        "@ffmpeg/core-mt": "0.13.0",
         "axe-core": "4.11.0",
         "playwright-core": "1.60.0",
         "vercel": "^32.7.2"

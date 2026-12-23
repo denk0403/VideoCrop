@@ -12,7 +12,7 @@ Use Node.js 22 or later and run `npm ci`, then `npm start`. This builds the loca
 
 For static hosting, run `npm run build` after changes and serve `public/` at the site root over HTTPS or localhost. The build copies the pinned FFmpeg core and generates the offline cache manifest. Serve JavaScript modules and WebAssembly with the correct MIME types and keep both isolation headers on the page and worker scripts.
 
-The app cache tracks the contents of the app assets and service worker. The encoder cache tracks the locked `@ffmpeg/core-mt` version, package integrity and deployed filenames. Use `npm ci` to install the [pinned v0.13.0 build](vendor/README.md). Manual edits inside `node_modules` won’t change the encoder cache name.
+The app cache tracks the contents of the app assets and service worker. The encoder cache tracks the locked `@ffmpeg/core-mt` version, package integrity and deployed filenames. Use `npm ci` to install [the official v0.13.0 package](https://www.npmjs.com/package/@ffmpeg/core-mt/v/0.13.0). Manual edits inside `node_modules` won’t change the encoder cache name.
 
 VideoCrop loads the multithreaded ES module directly in its dedicated worker. It uses shared memory and module workers without requiring WebAssembly JSPI. On devices reporting at least 10 logical cores, the worker raises the per-codec and filter thread limit to 8. Other devices keep the upstream limit of 4 or the reported core count, whichever is lower. These limits are separate from the core's internal worker pool.
 
