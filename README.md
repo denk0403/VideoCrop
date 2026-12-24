@@ -12,7 +12,9 @@ Use Node.js 22 or later and run `npm ci`, then `npm start`. This builds the loca
 
 For static hosting, run `npm run build` after changes and serve `public/` at the site root over HTTPS or localhost. The build copies the pinned FFmpeg core and generates the offline cache manifest. Serve JavaScript modules and WebAssembly with the correct MIME types and keep both isolation headers on the page and worker scripts.
 
-The app cache tracks the contents of the app assets and service worker. The encoder cache tracks the locked `@ffmpeg/core-mt` version, package integrity and deployed filenames. Use `npm ci` to install [the official v0.13.0 package](https://www.npmjs.com/package/@ffmpeg/core-mt/v/0.13.0). Manual edits inside `node_modules` won’t change the encoder cache name.
+The build uses a precompiled custom FFmpeg core from [vendor/](vendor/), installed by `npm ci`. Normal builds and deployments need neither Docker nor a compiler. All encoder assets are served from the app's own origin. See [Rebuilding FFmpeg](scripts/ffmpeg/README.md) for the sources, configuration and manual upgrade steps.
+
+The app cache tracks the contents of the app assets and service worker. The separate encoder cache tracks the custom package identity, version, lockfile integrity and deployed URLs. The package version includes a digest of the JS and WASM pair, so even recompiling the same upstream version with different settings can invalidate the encoder cache. Rebuild the package to change the encoder. Direct edits in `node_modules` bypass the cache version check.
 
 VideoCrop loads the multithreaded ES module directly in its dedicated worker. It uses shared memory and module workers without requiring WebAssembly JSPI. On devices reporting at least 10 logical cores, the worker raises the per-codec and filter thread limit to 8. Other devices keep the upstream limit of 4 or the reported core count, whichever is lower. These limits are separate from the core's internal worker pool.
 
@@ -39,7 +41,8 @@ Download or share the exports you want to keep before closing or reloading the t
 ## Tests
 
 - `npm test` checks crop geometry, validation, FFmpeg arguments and cache upgrades.
-- `npm run test:browser` builds the app, starts a temporary loopback server and exercises local exports with installed Chrome, FFmpeg (with libx264) and ffprobe. It uses generated videos, mocks clipboard and sharing, runs axe accessibility checks and verifies offline export after a failed update. Set `CHROME_CHANNEL` to select another installed Chrome channel.
+- `npm run test:browser` builds the app, starts a temporary loopback server and exercises local exports with installed Chrome, FFmpeg (with libx264) and ffprobe. It uses generated videos, mocks clipboard and sharing, runs axe accessibility checks and verifies offline export after a failed update. It also tests switching engine caches after closing an old tab. Set `CHROME_CHANNEL` to select another installed Chrome channel.
+- `npm run test:mobile` exercises touch editing and offline export in WebKit with an iPhone profile and Chrome with a Pixel profile. Install the test browser once with `npx playwright-core install webkit`. Both tests shut down the server before reloading and exporting. These profiles run on the host and do not reproduce phone memory limits.
 
 # Support me
 

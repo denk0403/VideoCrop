@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { cacheVersions } from "../scripts/cache-versions.mjs";
 
@@ -9,8 +10,12 @@ const core = { version: "1.0.0", integrity: "sha512-example" };
 
 function fixture(pkg = core) {
     return {
-        "package-lock.json": JSON.stringify({ packages: { "node_modules/@ffmpeg/core-mt": pkg } }),
-        "node_modules/@ffmpeg/core-mt/package.json": JSON.stringify({ version: pkg.version }),
+        "package-lock.json": JSON.stringify({
+            packages: { "node_modules/@videocrop/ffmpeg-core-mt": pkg },
+        }),
+        "node_modules/@videocrop/ffmpeg-core-mt/package.json": JSON.stringify({
+            version: pkg.version,
+        }),
         "public/index.html": "html",
         "public/app.js": "app",
         "public/sw.js": "worker",
@@ -64,9 +69,21 @@ test("rejects incomplete lock data or a stale installed encoder", async () => {
         );
     }
     const files = fixture();
-    files["node_modules/@ffmpeg/core-mt/package.json"] = '{"version":"0.9.0"}';
+    files["node_modules/@videocrop/ffmpeg-core-mt/package.json"] = '{"version":"0.9.0"}';
     await assert.rejects(
         cacheVersions(urls, coreUrls, (path) => files[path]),
         /npm ci/,
     );
+});
+
+test("the installed custom archive matches its content version and replaces the official cache", async () => {
+    const pkg = JSON.parse(await readFile("node_modules/@videocrop/ffmpeg-core-mt/package.json"));
+    const hash = createHash("sha256");
+    const paths = ["/ffmpeg-core/ffmpeg-core.js", "/ffmpeg-core/ffmpeg-core.wasm"];
+    for (const name of ["ffmpeg-core.js", "ffmpeg-core.wasm"]) {
+        hash.update(await readFile("node_modules/@videocrop/ffmpeg-core-mt/" + name));
+    }
+    assert.ok(pkg.version.endsWith("-videocrop.b" + hash.digest("hex").slice(0, 16)));
+    const { coreVersion } = await cacheVersions(["/"], paths);
+    assert.notEqual(coreVersion, "819b0025bd493c22"); // Official 0.13.0.
 });

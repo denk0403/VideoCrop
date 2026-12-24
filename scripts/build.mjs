@@ -1,5 +1,5 @@
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
-import { cacheVersions } from "./cache-versions.mjs";
+import { cacheVersions, corePath } from "./cache-versions.mjs";
 
 const assets = [
     "/",
@@ -21,7 +21,7 @@ const { version, coreVersion } = await cacheVersions(assets, coreUrls);
 
 await mkdir("public/ffmpeg-core", { recursive: true });
 for (const name of core) {
-    await copyFile("node_modules/@ffmpeg/core-mt/dist/esm/" + name, "public/ffmpeg-core/" + name);
+    await copyFile(corePath + "/" + name, "public/ffmpeg-core/" + name);
 }
 
 const manifest = { version, urls: assets, coreVersion, coreUrls };

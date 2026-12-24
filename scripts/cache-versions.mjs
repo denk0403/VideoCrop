@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
+export const corePath = "node_modules/@videocrop/ffmpeg-core-mt";
+
 export async function cacheVersions(assets, coreUrls, read = readFile) {
     const urls = [...assets, "/sw.js"];
     const [lockfile, installed, ...files] = await Promise.all([
         read("package-lock.json", "utf8"),
-        read("node_modules/@ffmpeg/core-mt/package.json", "utf8"),
+        read(corePath + "/package.json", "utf8"),
         ...urls.map((url) => read("public" + (url === "/" ? "/index.html" : url))),
     ]);
 
@@ -14,15 +16,19 @@ export async function cacheVersions(assets, coreUrls, read = readFile) {
     urls.forEach((url, i) => shell.update(url).update(files[i]));
 
     // npm ci verifies the package integrity. Avoid reading the WASM binary again.
-    const core = JSON.parse(lockfile).packages?.["node_modules/@ffmpeg/core-mt"];
+    const core = JSON.parse(lockfile).packages?.[corePath];
     if (!core?.version || !core.integrity) {
-        throw new Error("Missing @ffmpeg/core-mt version or integrity in package-lock.json.");
+        throw new Error(
+            "Missing @videocrop/ffmpeg-core-mt version or integrity in package-lock.json.",
+        );
     }
     if (JSON.parse(installed).version !== core.version) {
-        throw new Error("Installed @ffmpeg/core-mt differs from package-lock.json. Run npm ci.");
+        throw new Error(
+            "Installed @videocrop/ffmpeg-core-mt differs from package-lock.json. Run npm ci.",
+        );
     }
     const engine = createHash("sha256").update(
-        JSON.stringify([core.version, core.integrity, coreUrls]),
+        JSON.stringify([corePath, core.version, core.integrity, coreUrls]),
     );
     return {
         version: shell.digest("hex").slice(0, 16),

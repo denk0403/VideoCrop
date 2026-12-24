@@ -1,50 +1,27 @@
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { serve } from "./server.mjs";
 import { readFile, mkdtemp, rm } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { chromium } from "playwright-core";
 
-const types = {
-    ".mjs": "text/javascript",
-    ".js": "text/javascript",
-    ".css": "text/css",
-    ".html": "text/html",
-    ".png": "image/png",
-    ".wasm": "application/wasm",
-};
-
-async function serve(t) {
-    const state = { failUpdate: false, wasmRequests: 0 };
-    const server = createServer(async (req, res) => {
-        const path = new URL(req.url, "http://localhost").pathname;
-        const file = "public" + (path === "/" ? "/index.html" : path);
-        try {
-            if (path.endsWith(".wasm")) state.wasmRequests++;
-            if (state.failUpdate && path === "/styles.css") {
-                res.writeHead(503).end();
-                return;
-            }
-            let data = await readFile(file);
-            if (state.failUpdate && path === "/sw-manifest.js") {
-                data = data.toString().replace(/"version":"[^"]+"/, '"version":"broken"');
-            }
-            res.writeHead(200, {
-                "Content-Type": types[extname(file)],
-                "Cross-Origin-Opener-Policy": "same-origin",
-                "Cross-Origin-Embedder-Policy": "require-corp",
-            }).end(data);
-        } catch {
-            res.writeHead(404).end();
-        }
+function updateWorker(page) {
+    return page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        const outcome = new Promise((resolve) => {
+            registration.onupdatefound = () => {
+                const next = registration.installing;
+                next.onstatechange = () => {
+                    if (["redundant", "installed"].includes(next.state)) resolve(next.state);
+                };
+            };
+        });
+        await registration.update();
+        return outcome;
     });
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-    t.after(() => {
-        if (server.listening) server.close();
-    });
-    return { url: "http://127.0.0.1:" + server.address().port, server, state };
 }
 
 async function checkAccessibility(page) {
@@ -469,19 +446,7 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     // unchanged and the original version must remain available for offline use.
     assert.equal(state.wasmRequests, 1);
     state.failUpdate = true;
-    const update = await page.evaluate(async () => {
-        const registration = await navigator.serviceWorker.ready;
-        const outcome = new Promise((resolve) => {
-            registration.onupdatefound = () => {
-                const next = registration.installing;
-                next.onstatechange = () => {
-                    if (["redundant", "installed"].includes(next.state)) resolve(next.state);
-                };
-            };
-        });
-        await registration.update();
-        return outcome;
-    });
+    const update = await updateWorker(page);
     assert.equal(update, "redundant");
     assert.equal(state.wasmRequests, 1);
     // Stop serving files as well as switching Chrome offline.
@@ -651,3 +616,47 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     assert.deepEqual(errors, []);
     assert.deepEqual(remote, []);
 });
+
+test(
+    "a core-only upgrade preserves the active cache until the last tab closes",
+    { timeout: 30000 },
+    async (t) => {
+        const { url, server, state } = await serve(t);
+        state.previousCore = true;
+        const browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || "chrome" });
+        t.after(() => browser.close());
+        const context = await browser.newContext();
+        const page = await context.newPage();
+        await page.goto(url);
+        await page.getByText("Ready offline", { exact: true }).waitFor();
+        const old = "videocrop-core-819b0025bd493c22";
+        const keys = await page.evaluate(() => caches.keys());
+        assert.ok(keys.includes(old));
+        state.previousCore = false;
+        assert.equal(await updateWorker(page), "installed");
+        const pending = await page.evaluate(() => caches.keys());
+        assert.equal(pending.length, keys.length + 1);
+        assert.ok(keys.every((key) => pending.includes(key)));
+        assert.equal(state.wasmRequests, 2);
+        await page.close();
+        const next = await context.newPage();
+        await next.goto(url);
+        await next.getByText("Ready offline", { exact: true }).waitFor();
+        await next.waitForFunction(async (key) => !(await caches.keys()).includes(key), old);
+        server.close();
+        server.closeAllConnections();
+        await context.setOffline(true);
+        await next.reload();
+        await next.getByText("Ready offline", { exact: true }).waitFor();
+        for (const name of ["ffmpeg-core.js", "ffmpeg-core.wasm"]) {
+            const actual = await next.evaluate(async (name) => {
+                const data = await (await fetch("/ffmpeg-core/" + name)).arrayBuffer();
+                return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)));
+            }, name);
+            const expected = createHash("sha256")
+                .update(await readFile("public/ffmpeg-core/" + name))
+                .digest();
+            assert.deepEqual(actual, [...expected]);
+        }
+    },
+);
