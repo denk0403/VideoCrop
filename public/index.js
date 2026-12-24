@@ -162,6 +162,7 @@ async function openVideo(file) {
         lock.checked = reverse.checked = false;
         aspect.value = "custom";
         [ratioWidth.value, ratioHeight.value] = sourceRatio(source);
+        byId("video-ratio").textContent = `Video ratio (${ratioWidth.value}:${ratioHeight.value})`;
         speed.value = customSpeed.value = "1";
         syncControls();
         for (const dimension of ["width", "height"]) {
@@ -243,17 +244,22 @@ function setBox(box) {
 
 function syncControls() {
     const preset = aspect.value !== "custom";
+    byId("lock-ratio-label").hidden = preset;
     byId("custom-ratio").hidden = preset;
-    ratioWidth.disabled = ratioHeight.disabled = preset;
+    lock.disabled = ratioWidth.disabled = ratioHeight.disabled = preset;
     byId("speed-field").hidden = customSpeed.disabled = speed.value !== "custom";
     byId("reverse-hint").hidden = !reverse.checked;
 }
 
 function readRatio() {
-    const [w, h] =
-        aspect.value === "custom"
-            ? [ratioWidth.valueAsNumber, ratioHeight.valueAsNumber]
-            : aspect.value.split(":").map(Number);
+    if (aspect.value === "video") return source.width / source.height;
+    if (aspect.value !== "custom") {
+        const [w, h] = aspect.value.split(":").map(Number);
+        return w / h;
+    }
+    if (!lock.checked) return undefined;
+    const w = ratioWidth.valueAsNumber;
+    const h = ratioHeight.valueAsNumber;
     return w > 0 && h > 0 ? w / h : NaN;
 }
 
@@ -274,8 +280,8 @@ function update() {
     if (!source) return;
     const params = readParams();
     const { box, time, transform } = params;
-    const ratio = lock.checked ? readRatio() : undefined;
-    const invalidRatio = lock.checked && ratioError(ratio, source);
+    const ratio = readRatio();
+    const invalidRatio = ratio !== undefined && ratioError(ratio, source);
     const error = invalidRatio || validate(params, source);
     area.ratio = invalidRatio ? undefined : ratio;
     const boxError = validateBox(box, source);
@@ -332,17 +338,30 @@ function update() {
     if (error) return;
     return params;
 }
+function applyRatio() {
+    const ratio = readRatio();
+    if (ratio !== undefined && !ratioError(ratio, source)) {
+        setBox(fitRatio(selection, source, ratio));
+    } else {
+        update();
+    }
+}
+
+byId("reset-ratio").onclick = () => {
+    [ratioWidth.value, ratioHeight.value] = sourceRatio(source);
+    lock.checked = true;
+    applyRatio();
+};
+
 settings.oninput = ({ target }) => {
     if (!source) return;
     syncControls();
     if ([lock, aspect, ratioWidth, ratioHeight].includes(target)) {
-        if (target !== lock) lock.checked = true;
-        const ratio = readRatio();
-        if (lock.checked && !ratioError(ratio, source)) {
-            setBox(fitRatio(selection, source, ratio));
-            return;
-        }
-    } else if (area.ratio && (target.id === "width" || target.id === "height")) {
+        if (target === ratioWidth || target === ratioHeight) lock.checked = true;
+        applyRatio();
+        return;
+    }
+    if (area.ratio && (target.id === "width" || target.id === "height")) {
         // Keep the typed dimension editable, including partially entered values.
         const value = target.valueAsNumber;
         const isWidth = target.id === "width";

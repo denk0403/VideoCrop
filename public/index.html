@@ -160,18 +160,19 @@
                                     required
                             /></label>
                             <div class="ratio-controls">
-                                <label class="checkbox" for="lock-ratio">
-                                    <input type="checkbox" id="lock-ratio" />Lock ratio
-                                </label>
                                 <label for="aspect-ratio" class="sr">Aspect ratio</label>
                                 <select id="aspect-ratio">
                                     <option value="custom">Custom</option>
+                                    <option value="video" id="video-ratio">Video ratio</option>
                                     <option>16:9</option>
                                     <option>9:16</option>
                                     <option>4:3</option>
                                     <option>3:4</option>
                                     <option>1:1</option>
                                 </select>
+                                <label class="checkbox" for="lock-ratio" id="lock-ratio-label">
+                                    <input type="checkbox" id="lock-ratio" />Lock ratio
+                                </label>
                                 <div id="custom-ratio">
                                     <label for="ratio-width" class="sr">Ratio width</label>
                                     <input
@@ -192,6 +193,16 @@
                                         inputmode="decimal"
                                         required
                                     />
+                                    <button
+                                        type="button"
+                                        id="reset-ratio"
+                                        title="Reset custom ratio to video ratio"
+                                        aria-label="Reset custom ratio to video ratio"
+                                    >
+                                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                                            <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" />
+                                        </svg>
+                                    </button>
                                 </div>
                             </div>
                         </fieldset>

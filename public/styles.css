@@ -320,13 +320,25 @@ input[type="checkbox"] {
     flex: 1 0 6.5rem;
 }
 #custom-ratio {
-    flex: 2 0 10rem;
+    flex: 2 1 12rem;
+    min-width: 0;
 }
 #custom-ratio input {
     text-align: center;
     padding-inline: 0.25rem;
 }
+#reset-ratio {
+    flex: none;
+    padding: 0.4rem;
+    min-height: 2rem;
+    color: var(--accent);
+    border-radius: 0.4rem;
+}
 @media (pointer: coarse) {
+    #reset-ratio {
+        width: 2.75rem;
+        min-height: 2.75rem;
+    }
     select,
     input[type="number"],
     .checkbox {

@@ -64,6 +64,17 @@ for (const [profile, engine] of [
         await page.locator("#editor").waitFor();
         const video = page.locator("#video-input");
         assert.ok(await video.evaluate((v) => v.paused && v.videoWidth === 320));
+        await page.locator("#ratio-width").fill("2");
+        await page.locator("#reset-ratio").tap();
+        assert.equal(await page.locator("#ratio-width").inputValue(), "4");
+        assert.equal(await page.locator("#ratio-height").inputValue(), "3");
+        assert.ok(await page.locator("#lock-ratio").isChecked());
+        await page.locator("#aspect-ratio").selectOption("video");
+        assert.ok(await page.locator("#lock-ratio").isHidden());
+        assert.ok(await page.locator("#reset-ratio").isHidden());
+        await page.locator("#maximize-btn").tap();
+        assert.equal(await page.locator("#width").inputValue(), "320");
+        assert.equal(await page.locator("#height").inputValue(), "240");
         await page.locator("#aspect-ratio").selectOption("1:1");
         await page.locator("#maximize-btn").tap();
         await page.locator("#reverse").tap();

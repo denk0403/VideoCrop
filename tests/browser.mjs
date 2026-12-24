@@ -150,8 +150,14 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     assert.equal(await el("ratio-width").inputValue(), "16");
     assert.equal(await el("ratio-height").inputValue(), "9");
     assert.ok(!(await el("lock-ratio").isChecked()));
+    assert.ok(await el("lock-ratio").isVisible());
+    assert.equal(await el("video-ratio").textContent(), "Video ratio (16:9)");
+    const resetRatio = page.getByRole("button", { name: "Reset custom ratio to video ratio" });
+    assert.ok(await resetRatio.isVisible());
     await el("aspect-ratio").selectOption("1:1");
-    assert.ok(await el("lock-ratio").isChecked());
+    assert.ok(await el("lock-ratio").isHidden());
+    assert.ok(await el("custom-ratio").isHidden());
+    assert.ok(await resetRatio.isHidden());
     await el("maximize-btn").click();
     assert.equal(await el("width").inputValue(), "360");
     assert.equal(await el("x").inputValue(), "140");
@@ -171,12 +177,34 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     assert.equal(await el("width").inputValue(), "140");
     assert.equal(await el("height").inputValue(), "140");
     await el("aspect-ratio").selectOption("custom");
+    assert.ok(!(await el("lock-ratio").isChecked()));
     await el("ratio-width").fill("0");
     assert.ok(await el("crop-btn").isDisabled());
+    await resetRatio.click();
+    assert.ok(await el("crop-btn").isEnabled());
+    assert.ok(await el("lock-ratio").isChecked());
     await el("ratio-width").fill("3");
     await el("ratio-height").fill("2");
     await el("height").fill("100");
     assert.equal(await el("width").inputValue(), "150");
+    await el("aspect-ratio").selectOption("video");
+    assert.ok(await el("lock-ratio").isHidden());
+    assert.ok(await el("custom-ratio").isHidden());
+    await el("width").fill("320");
+    assert.equal(await el("height").inputValue(), "180");
+    await el("aspect-ratio").selectOption("custom");
+    assert.ok(await el("lock-ratio").isChecked());
+    assert.equal(await el("ratio-width").inputValue(), "3");
+    assert.equal(await el("ratio-height").inputValue(), "2");
+    await el("lock-ratio").uncheck();
+    await resetRatio.press("Enter");
+    assert.equal(await el("aspect-ratio").inputValue(), "custom");
+    assert.ok(await el("lock-ratio").isChecked());
+    assert.equal(await el("ratio-width").inputValue(), "16");
+    assert.equal(await el("ratio-height").inputValue(), "9");
+    await el("height").fill("90");
+    assert.equal(await el("width").inputValue(), "160");
+    assert.equal(await rows.count(), 0);
     await el("lock-ratio").uncheck();
     await el("maximize-btn").click();
     await page.waitForFunction(() => document.querySelector("#video-input").readyState >= 2);
@@ -576,6 +604,13 @@ test("local editing, encoding and offline reload", { timeout: 90000 }, async (t)
     });
     assert.equal(await el("speed").inputValue(), "1");
     assert.ok(!(await el("reverse").isChecked()));
+    assert.equal(await el("aspect-ratio").inputValue(), "custom");
+    assert.ok(await el("lock-ratio").isVisible());
+    assert.ok(!(await el("lock-ratio").isChecked()));
+    assert.equal(
+        await el("video-ratio").textContent(),
+        `Video ratio (${await el("ratio-width").inputValue()}:${await el("ratio-height").inputValue()})`,
+    );
     await el("maximize-btn").click();
     await el("remove-audio").uncheck();
     await el("reverse").check();

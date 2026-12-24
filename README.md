@@ -26,7 +26,7 @@ Open VideoCrop online once and wait for **Ready offline** before disconnecting. 
 
 Select or drop a playable video. Crop coordinates use original video pixels in both preview sizes. Use **Playback mode** to reach controls covered by the crop. With the selection focused, use arrow keys to move and Ctrl + Alt + arrows to resize. The numeric inputs offer the same precision without dragging.
 
-Cropping starts unlocked. **Custom** starts with the original video's aspect ratio. Check **Lock ratio** to use it, or select a preset or edit either ratio value to lock automatically. The lock applies to dragging, keyboard resizing, numeric dimensions, **Shrink** and **Maximize**. Dimensions round to whole pixels.
+Each video starts in **Custom** with its original ratio and **Lock ratio** off. Select **Video ratio** or a fixed preset to constrain the crop automatically. Return to **Custom** to restore your values and lock setting. Editing either ratio value enables the lock. The reset arrow restores and applies the video's original ratio. The lock applies to dragging, keyboard resizing, numeric dimensions, **Shrink** and **Maximize**. Dimensions round to whole pixels.
 
 **Speed** accepts presets and custom multipliers from 0.1× to 10×. **Reverse** plays the selected trim backwards. Both apply to the exported video and its audio unless you choose **Remove audio**. The source preview keeps its original timing. Reversing buffers decoded frames in memory, so use shorter trims or smaller crops on memory-constrained devices.
 
