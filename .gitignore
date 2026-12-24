@@ -4,3 +4,5 @@ node_modules/
 
 public/ffmpeg-core/
 public/sw-manifest.js
+
+/dist/ffmpeg/

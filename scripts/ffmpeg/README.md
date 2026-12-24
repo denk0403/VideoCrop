@@ -1,40 +1,41 @@
-# Rebuilding FFmpeg
+# VideoCrop FFmpeg releases
 
-VideoCrop ships a private npm archive in [vendor/](../../vendor/). It contains the matching ES module loader and WASM binary, package metadata, the ffmpeg.wasm license and FFmpeg's GPLv2 license text. Normal builds simply install and copy those two runtime files. No compiler, remote CDN or server-side video processing is involved.
+The [Release FFmpeg workflow](../../.github/workflows/ffmpeg.yml) compiles the multithreaded core only on manual dispatch. Publishing an engine and adopting it in the app are separate steps. Ordinary installs fetch an exact npm archive from [GitHub Releases](https://github.com/denk0403/VideoCrop/releases). The browser loads both runtime files from VideoCrop.
 
-The current build uses [ffmpeg.wasm v0.13.0](https://github.com/ffmpegwasm/ffmpeg.wasm/tree/446408e72652486ca7f759ee777440e93cc81d40), FFmpeg 9.0.2 and Emscripten 6.0.10. [sources.lock](sources.lock) records each source archive as SHA-256, local name and URL. The [Dockerfile](Dockerfile) uses upstream build scripts, bindings and patches, retains pthreads, SIMD, WORKERFS and ffprobe, and keeps the upstream input configuration. It limits encoding to libx264 and AAC, enables the MP4 muxer (which also enables MOV), and restricts filters to those used by the editor and FFmpeg's conversion and rotation paths. The final link uses `-O2` because the pinned Binaryen crashed at `-O3` for this configuration. The libraries use `-O3`.
+## Publish a new engine
 
-## Recompile manually
+1. Prepare the recipe on the default branch. Use the ffmpeg.wasm version followed by a positive build number, for example `0.13.0-1`. Increase the build number for a change to filters, compiler settings or packaging, even when the upstream version stays the same. Use a fresh tag for every release.
+2. Open [Actions → Release FFmpeg](https://github.com/denk0403/VideoCrop/actions/workflows/ffmpeg.yml), select **Run workflow** on the default branch and enter the version. The equivalent CLI command is `gh workflow run ffmpeg.yml --ref master -f version=0.13.0-2`.
+3. Wait for success and check the release assets before changing the app. For version `0.13.0-2`, the tag is `ffmpeg-0.13.0-2`. The workflow publishes a versioned npm tarball, `ffmpeg-sources.tar` and `SHA256SUMS`. The tag points at the recipe commit. The release is excluded from the repository's Latest designation.
+4. Keep immutable releases enabled. The workflow rejects existing tags. If publishing fails, inspect the run and any draft or tag before retrying. Leave the application pin unchanged until a complete release is available.
 
-Use Node 22 or newer, npm, Bash, curl, tar, shasum and a running Docker engine with Buildx. The rebuild downloads source archives, the matching official npm release for comparison, and Docker build dependencies. From the repository root run
+## Adopt or roll back a release
 
-```sh
-npm ci
-npm run rebuild:ffmpeg
-```
-
-[rebuild.sh](rebuild.sh) checks every archive before extracting it into a temporary directory. [verify.mjs](verify.mjs) compares decoder, demuxer, protocol, bitstream filter, pixel and sample format and audio layout lists against the official core. It also checks the required output components. The script checks the enabled parser count against the FFmpeg source declarations. Investigate mismatches before packaging.
-
-[package.mjs](package.mjs) takes the first 16 hexadecimal characters of SHA-256 over the loader followed by the WASM, adds them to the upstream version and installs the resulting local archive. npm updates both dependency files. The regular build uses this version and npm's verified integrity value to identify the encoder without hashing the binary again. A UI-only change reuses the encoder cache.
-
-## Upgrade the upstream version
-
-1. Review the new ffmpeg.wasm release's Dockerfile, Makefile, patches and bindings. Update the `upstream` archive in [sources.lock](sources.lock) to its commit. The script reads the release version from the extracted `packages/core-mt/package.json`. The matching official package must be available for the inventory comparison.
-2. Match the upstream FFmpeg and codec library revisions, Emscripten image digest and compiler options. Update each changed source URL and SHA-256 after verifying the chosen revision. For example, use `curl -fsSL "$url" -o source.tar.gz` and `shasum -a 256 source.tar.gz`. Keep the FFmpeg GitHub commit archive layout or update the paths in the parser and license checks.
-3. Review the filter list against [the command generator](../../public/video-utils.mjs). Add dependencies if the new release requires them for input support. Update the output checks alongside any new editing features.
-4. Run the rebuild and the checks below. Review the archive and lockfile changes together, remove superseded VideoCrop archives after validation and include the new archive, both npm files and the recipe in the same change. To roll back, restore the matching archive, recipe and npm files together and run `npm ci` and `npm run build`.
-
-## Validate the result
-
-Use Chrome, FFmpeg with libx264, ffprobe and Playwright WebKit. Run from the repository root.
+On the application branch with the FFmpeg release integration, choose a published version explicitly. For example, after publishing build 2, run
 
 ```sh
+npm run pin:ffmpeg -- 0.13.0-2
 npm ci
 npm run build
 npm test
 npm run test:browser
-npx playwright-core install webkit
 npm run test:mobile
 ```
 
-The desktop tests cover offline recovery, worker restarts, decoded video and audio, editing and export history. The upgrade test simulates the previous cache with small placeholder files and checks both new assets byte-for-byte via SHA-256 after activation. The mobile tests use browser profiles. For device validation, open a secure deployment with the isolation headers, wait for **Ready offline**, close the tab, enable airplane mode, reopen the page and export a local video. Check a rotated phone clip, a muted export and reverse with audio. Repeat after letting the worker idle for a minute. Check memory-sensitive workloads on real devices.
+Review and commit `package.json` and `package-lock.json` together. The URL includes the tag and filename. npm locks the archive integrity. The offline engine cache uses the package identity, version, integrity and runtime URLs. Application-only changes reuse the engine. Roll back by pinning an earlier release with the same command. A new release by itself never changes the deployed engine.
+
+Browser tests need Chrome, FFmpeg with libx264 and ffprobe. Install Playwright WebKit with `npx playwright-core install webkit` before the mobile tests. Verify the resulting Vercel preview can export again with the network disabled after **Ready offline**.
+
+## Build a local candidate
+
+Use Node 22 or newer, npm, Bash, curl, tar, shasum and Docker with Buildx. From the repository root run `bash scripts/ffmpeg/rebuild.sh 0.13.0-1`. This does not install, commit or publish anything. It writes the three release assets under `dist/ffmpeg/0.13.0-1/`. To verify them, run `shasum -a 256 -c SHA256SUMS` from that directory.
+
+[rebuild.sh](rebuild.sh) verifies the archive digests in [sources.lock](sources.lock) before building. [verify.mjs](verify.mjs) compares decoders, demuxers, protocols, bitstream filters, pixel and sample formats and channel layouts with the matching official npm release. It checks the required output components. The script also checks parser counts against the FFmpeg source. The npm archive includes the ES module loader, WASM and license texts. The separate source bundle includes the pinned source archives and recipe.
+
+## Upgrade ffmpeg.wasm
+
+The starting configuration targets [ffmpeg.wasm 0.13.0](https://github.com/ffmpegwasm/ffmpeg.wasm/tree/446408e72652486ca7f759ee777440e93cc81d40), FFmpeg 9.0.2 and Emscripten 6.0.10. It keeps pthreads, SIMD, WORKERFS, ffprobe and the input configuration. It limits encoding to libx264 and AAC, enables MP4 muxing (also enabling MOV) and restricts filters to the editor and automatic conversions. The libraries use `-O3`. The final link uses `-O2` because Binaryen crashed at `-O3` with this configuration.
+
+1. Review upstream's Dockerfile, Makefile, patches, bindings and release notes. Match the source commits and Emscripten image digest in [sources.lock](sources.lock) and the [Dockerfile](Dockerfile). Each source line contains its SHA-256, local name and URL. Verify the revision and compute each new digest with `shasum -a 256`.
+2. Check the source archive layout, filter list and output requirements against the application's FFmpeg commands. The selected version must match the upstream package metadata and have an official npm release available for comparison.
+3. Build locally, review input support and test representative exports before publishing. Never add the generated archives to Git.

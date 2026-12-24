@@ -2,18 +2,19 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { cacheVersions } from "../scripts/cache-versions.mjs";
+import { packageName, release } from "../scripts/ffmpeg/release.mjs";
+import { cacheVersions, corePath } from "../scripts/cache-versions.mjs";
 
 const urls = ["/", "/app.js"];
 const coreUrls = ["/ffmpeg-core/core.js", "/ffmpeg-core/core.wasm"];
-const core = { version: "1.0.0", integrity: "sha512-example" };
+const core = { version: "0.13.0-1", integrity: "sha512-example" };
 
 function fixture(pkg = core) {
     return {
         "package-lock.json": JSON.stringify({
-            packages: { "node_modules/@videocrop/ffmpeg-core-mt": pkg },
+            packages: { [corePath]: { resolved: pkg.version && release(pkg.version).url, ...pkg } },
         }),
-        "node_modules/@videocrop/ffmpeg-core-mt/package.json": JSON.stringify({
+        [corePath + "/package.json"]: JSON.stringify({
             version: pkg.version,
         }),
         "public/index.html": "html",
@@ -47,7 +48,7 @@ test("app and worker changes invalidate only the shell, package and path changes
         assert.equal(next.coreVersion, initial.coreVersion);
     }
     for (const next of [
-        await versions(fixture({ ...core, version: "1.0.1" })),
+        await versions(fixture({ ...core, version: "0.13.0-2" })),
         await versions(fixture({ ...core, integrity: "sha512-replaced" })),
         await versions(files, [...coreUrls, "/ffmpeg-core/worker.js"]),
     ]) {
@@ -69,21 +70,49 @@ test("rejects incomplete lock data or a stale installed encoder", async () => {
         );
     }
     const files = fixture();
-    files["node_modules/@videocrop/ffmpeg-core-mt/package.json"] = '{"version":"0.9.0"}';
+    files[corePath + "/package.json"] = '{"version":"0.9.0"}';
     await assert.rejects(
         cacheVersions(urls, coreUrls, (path) => files[path]),
         /npm ci/,
     );
 });
 
-test("the installed custom archive matches its content version and replaces the official cache", async () => {
-    const pkg = JSON.parse(await readFile("node_modules/@videocrop/ffmpeg-core-mt/package.json"));
-    const hash = createHash("sha256");
-    const paths = ["/ffmpeg-core/ffmpeg-core.js", "/ffmpeg-core/ffmpeg-core.wasm"];
-    for (const name of ["ffmpeg-core.js", "ffmpeg-core.wasm"]) {
-        hash.update(await readFile("node_modules/@videocrop/ffmpeg-core-mt/" + name));
+test("only explicit release versions and their exact GitHub assets are accepted", async () => {
+    for (const version of [
+        undefined,
+        "",
+        "latest",
+        "0.13.0",
+        "0.13.0-0",
+        "0.13.0-01",
+        "../0.13.0-1",
+    ]) {
+        assert.throws(() => release(version), /build number/);
     }
-    assert.ok(pkg.version.endsWith("-videocrop.b" + hash.digest("hex").slice(0, 16)));
+    assert.equal(
+        release("0.13.0-1").url,
+        "https://github.com/denk0403/VideoCrop/releases/download/ffmpeg-0.13.0-1/videocrop-ffmpeg-core-mt-0.13.0-1.tgz",
+    );
+    for (const resolved of ["file:vendor/core.tgz", release("0.13.0-2").url]) {
+        const files = fixture({ ...core, resolved });
+        await assert.rejects(
+            cacheVersions(urls, coreUrls, (path) => files[path]),
+            /version-pinned/,
+        );
+    }
+});
+
+test("the app, lockfile and installed package agree on the same FFmpeg release", async () => {
+    const pkg = JSON.parse(await readFile("package.json"));
+    const lock = JSON.parse(await readFile("package-lock.json"));
+    const installed = JSON.parse(await readFile(corePath + "/package.json"));
+    const { url } = release(installed.version);
+    assert.equal(installed.name, packageName);
+    assert.equal(pkg.devDependencies[packageName], url);
+    assert.equal(lock.packages[""].devDependencies[packageName], url);
+    assert.equal(lock.packages[corePath].resolved, url);
+    assert.match(lock.packages[corePath].integrity, /^sha512-/);
+    const paths = ["/ffmpeg-core/ffmpeg-core.js", "/ffmpeg-core/ffmpeg-core.wasm"];
     const { coreVersion } = await cacheVersions(["/"], paths);
     assert.notEqual(coreVersion, "819b0025bd493c22"); // Official 0.13.0.
 });

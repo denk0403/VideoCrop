@@ -12,12 +12,13 @@
         "start": "vercel dev",
         "build": "node scripts/build.mjs",
         "rebuild:ffmpeg": "bash scripts/ffmpeg/rebuild.sh",
+        "pin:ffmpeg": "node scripts/ffmpeg/pin.mjs",
         "test": "node --test tests/*.test.mjs",
         "test:mobile": "npm run build && node --test tests/mobile.mjs",
         "test:browser": "npm run build && node --test tests/browser.mjs"
     },
     "devDependencies": {
-        "@videocrop/ffmpeg-core-mt": "file:vendor/videocrop-ffmpeg-core-mt-0.13.0-videocrop.b251d70f936a3825b.tgz",
+        "@videocrop/ffmpeg-core-mt": "https://github.com/denk0403/VideoCrop/releases/download/ffmpeg-0.13.0-1/videocrop-ffmpeg-core-mt-0.13.0-1.tgz",
         "axe-core": "4.11.0",
         "playwright-core": "1.60.0",
         "vercel": "^32.7.2"

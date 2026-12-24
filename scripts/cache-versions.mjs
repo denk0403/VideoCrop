@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { packageName, release } from "./ffmpeg/release.mjs";
 
-export const corePath = "node_modules/@videocrop/ffmpeg-core-mt";
+export const corePath = "node_modules/" + packageName;
 
 export async function cacheVersions(assets, coreUrls, read = readFile) {
     const urls = [...assets, "/sw.js"];
@@ -21,6 +22,9 @@ export async function cacheVersions(assets, coreUrls, read = readFile) {
         throw new Error(
             "Missing @videocrop/ffmpeg-core-mt version or integrity in package-lock.json.",
         );
+    }
+    if (core.resolved !== release(core.version).url) {
+        throw new Error("Expected a version-pinned VideoCrop FFmpeg release in package-lock.json.");
     }
     if (JSON.parse(installed).version !== core.version) {
         throw new Error(
