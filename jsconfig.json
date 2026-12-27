@@ -6,6 +6,14 @@
         "target": "ESNext",
         "module": "CommonJS"
     },
+<<<<<<< HEAD
     "include": ["public/*.js", "public/*.mjs", "types/*.d.ts"],
     "exclude": ["public/ffmpeg-core", "public/sw-manifest.js"]
 }
+=======
+    "include": [
+        "**/*.js",
+        "**/*.d.ts"
+    ],
+}
+>>>>>>> origin/master
