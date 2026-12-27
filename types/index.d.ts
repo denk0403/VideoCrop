@@ -1,20 +1,3 @@
-<<<<<<< HEAD
-=======
-import type { createFFmpeg, fetchFile, FFmpeg } from "@ffmpeg/ffmpeg";
-
-export interface FFmpegModule {
-    createFFmpeg: typeof createFFmpeg;
-    fetchFile: typeof fetchFile;
-}
-
-export declare global {
-    export const FFmpeg: FFmpegModule;
-    export interface Window {
-        FFmpeg: FFmpegModule;
-    }
-}
-
->>>>>>> origin/master
 export interface BoundingBox {
     x: number;
     y: number;
@@ -25,11 +8,8 @@ export interface BoundingBox {
 export interface Transform {
     scale: number;
     removeAudio: boolean;
-<<<<<<< HEAD
     reverse: boolean;
     speed: number;
-=======
->>>>>>> origin/master
 }
 
 export interface TimeRange {
@@ -55,9 +35,3 @@ export type BuildFFmpegCommandParams = {
     transform: Transform;
     time: TimeRange;
 };
-<<<<<<< HEAD
-=======
-
-
-export { FFmpeg };
->>>>>>> origin/master
